@@ -1,30 +1,73 @@
-from flask import Flask, jsonify, render_template, session ,request, make_response
-from routes.user import user_bp
-from routes.admin import admin_bp
+from flask import Flask, request, session, redirect, url_for, render_template, make_response
 
-app = Flask(__name__) # __main__
+app = Flask(__name__)
+app.secret_key = 'mysecretkeyoz'
 
-@app.route("/") # 사용자로부터 받아온 URL에 해당하는 함수를 매칭해주기 위해서 사용된다.
+@app.route('/')
 def index():
-  return render_template("index.html", name="그리")
+    # 쿠키에서 username을 가져옴 (만료됐으면 None)
+    cookie_user = request.cookies.get('username')
 
-@app.route('/set')
-def set_cookie():
-  #1. "쿠키 설정 완료"라는 내용이 담길 응답(편집)을 먼저 만든다.
-  resp = make_response("쿠키 설정 완료")
+    # 쿠키가 만료됐으면 → 세션도 강제로 로그아웃 처리
+    if 'username' in session and cookie_user is None:
+        session.pop('username', None)
 
-  #2. 그 응답(편집)에 'username'이라는 이름의 쿠키를 붙여서 보낸다.
-  resp.set_cookie('username', 'kim')
-  return resp
+    # 세션에서 로그인 정보 확인
+    username = session.get('username')
 
-@app.route('/get')
-def get_cookie():
-  #사용자의 요청에 붙어있는 쿠키를 확인한다.
-  username = request.cookies.get('username')
-  return f'꺼내온 쿠키 : {username}'
+    return render_template('index.html', username=username, cookie_user=cookie_user)
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        username = request.form['username']
+
+        # 세션과 쿠키에 사용자 이름 저장
+        session['username'] = username
+        resp = make_response(redirect(url_for('index')))
+        resp.set_cookie('username', username, max_age=10)  # 쿠키 10초 유지
+        return resp
+
+    return render_template('login.html')
+
+@app.route('/logout')
+def logout():
+    session.pop('username', None)
+    resp = make_response(redirect(url_for('index')))
+    resp.set_cookie('username', '', max_age=0)  # 쿠키 삭제
+    return resp
 
 if __name__ == '__main__':
-  app.run(debug=True)
+    app.run(debug=True)
+
+
+# from flask import Flask, jsonify, render_template, session ,request, make_response
+# from routes.user import user_bp
+# from routes.admin import admin_bp
+
+# app = Flask(__name__) # __main__
+
+# @app.route("/") # 사용자로부터 받아온 URL에 해당하는 함수를 매칭해주기 위해서 사용된다.
+# def index():
+#   return render_template("index.html", name="그리")
+
+# @app.route('/set')
+# def set_cookie():
+#   #1. "쿠키 설정 완료"라는 내용이 담길 응답(편집)을 먼저 만든다.
+#   resp = make_response("쿠키 설정 완료")
+
+#   #2. 그 응답(편집)에 'username'이라는 이름의 쿠키를 붙여서 보낸다.
+#   resp.set_cookie('username', 'kim')
+#   return resp
+
+# @app.route('/get')
+# def get_cookie():
+#   #사용자의 요청에 붙어있는 쿠키를 확인한다.
+#   username = request.cookies.get('username')
+#   return f'꺼내온 쿠키 : {username}'
+
+# if __name__ == '__main__':
+#   app.run(debug=True)
 
 
 # app.register_blueprint(user_bp)
